@@ -13,7 +13,9 @@ No paid APIs are required. Everything runs locally.
 
 - Homepage with a polished dashboard overview
 - CSV cleaner with upload, empty row removal, duplicate removal, normalized column names, and preview table
-- CSV to Excel converter with downloadable XLSX output
+- CSV to Excel converter with downloadable XLSX output; text cells (headers included) are written as text, never as formulas.
+  Text starting with `=`, `+`, `-`, `@`, tab or CR gets a leading apostrophe (`=1+1` → `'=1+1`); numeric columns stay numbers,
+  so `-2` is the number `-2` in a numeric column but the text `'-2` in a column that also holds text.
 - Report generator with downloadable TXT or HTML reports
 - File sorter simulation for images, documents, spreadsheets, archives, and other files
 - SQLite history page with date, action type, file name, and details
@@ -251,6 +253,6 @@ Narzędzie nie ma kont użytkowników — jest przeznaczone do uruchamiania loka
 - `docker compose` publikuje backend i frontend wyłącznie na `127.0.0.1`.
 - API przyjmuje tylko nagłówek `Host` z listy `AUTODESK_ALLOWED_HOSTS` (domyślnie `localhost,127.0.0.1,[::1]`) — ochrona przed DNS rebinding.
 - Żądania zmieniające stan (`POST`/`DELETE`) z nagłówkiem `Origin` spoza `CORS_ORIGINS` są odrzucane (403), więc obca strona otwarta w przeglądarce nie może wysłać plików ani wyczyścić historii.
-- Eksport do Excela neutralizuje tekst zaczynający się od `=`, `+`, `-`, `@` (CSV/Formula Injection).
+- Eksport do Excela neutralizuje tekst zaczynający się od `=`, `+`, `-`, `@`, tabulatora lub CR (CSV/Formula Injection); komórki tekstowe mają typ tekstowy, kolumny liczbowe zostają liczbami.
 
 Udostępnienie narzędzia w sieci wymaga reverse proxy z uwierzytelnianiem — API samo w sobie go nie zapewnia.

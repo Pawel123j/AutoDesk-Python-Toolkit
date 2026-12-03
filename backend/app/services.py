@@ -23,9 +23,14 @@ ARCHIVE_EXTENSIONS = {".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"}
 def write_excel_values(dataframe: pd.DataFrame, output_path: Path) -> None:
     """Export CSV content as values, never as executable spreadsheet formulas.
 
-    Explicit string cells keep expressions literal (including headers) without
-    inserting an apostrophe. Numeric cells keep their numeric type. XML readers
-    normalize carriage returns to line feeds in openpyxl's string output.
+    Every ``str`` cell (headers included) is written with type ``"s"`` (text),
+    so an expression stays literal even without neutralization; this function
+    does not add an apostrophe itself (see ``neutralize_formulas``). Numeric
+    cells keep their numeric type (``"n"``).
+
+    A carriage return inside text depends on openpyxl's XML writer: with lxml it
+    is escaped and read back as ``\r``; without lxml it is written raw and XML
+    readers normalize it to ``\n``. The cell type is ``"s"`` in both cases.
     """
     # Own the file handle: pandas may fail while saving/closing the workbook,
     # but Windows must still release the export before request cleanup runs.
@@ -83,7 +88,10 @@ def neutralize_formulas(dataframe: pd.DataFrame) -> pd.DataFrame:
     safe = dataframe.copy()
     safe.columns = [_neutralize_cell(str(column)) for column in safe.columns]
     for column in safe.columns:
-        if safe[column].dtype == object:
+        # `object` is what pandas 2 infers for CSV text; `StringDtype` is the
+        # text dtype of pandas' future/3.x string inference. Skipping it would
+        # silently drop the apostrophe for every formula-like cell.
+        if safe[column].dtype == object or isinstance(safe[column].dtype, pd.StringDtype):
             safe[column] = safe[column].map(_neutralize_cell)
     return safe
 

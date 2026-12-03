@@ -1,6 +1,7 @@
 import csv
 from io import BytesIO, StringIO
 
+import openpyxl
 import pandas as pd
 import pytest
 from app import database, main
@@ -36,10 +37,13 @@ def test_excel_preserves_untrusted_cells_and_headers_as_text(client, text):
     assert response.status_code == 200
     workbook = load_workbook(BytesIO(response.content), data_only=False)
     sheet = workbook.active
+    expected = _neutralize_cell(text)  # AD-02: formula-like text gets a leading apostrophe
+    if not openpyxl.LXML:
+        # Without lxml openpyxl writes CR raw and XML readers normalize it to LF;
+        # with lxml it is escaped as &#13; and survives the round trip.
+        expected = expected.replace("\r", "\n")
     for address in ["A1", "A2"]:
-        # XML readers normalize literal CR to LF in openpyxl's XML output.
-        expected = _neutralize_cell(text)  # AD-02: formula-like text gets a leading apostrophe
-        assert sheet[address].value == expected.replace("\r", "\n")
+        assert sheet[address].value == expected
         assert sheet[address].data_type == "s"
     assert sheet["B2"].value == -12.5
     assert sheet["B2"].data_type == "n"
