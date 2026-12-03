@@ -87,9 +87,9 @@ wymaga przebudowania obrazu, nie tylko restartu.
 
 ```bash
 # backend
-pip install -r requirements.txt pytest ruff
+pip install -r requirements-dev.txt   # zawiera httpx dla TestClient i ruff 0.16.8 jak w CI
 ruff check .
-pytest                    # 46 testów
+pytest
 
 # frontend
 cd frontend && npm ci
@@ -124,6 +124,38 @@ Podczas pisania tych testów wyszedł **realny błąd** w normalizacji nazw
 kolumn: dla `["Name", "name_2", "NAME"]` powstawały dwie kolumny `name_2`.
 Licznik wystąpień nazwy bazowej nie sprawdzał, czy wygenerowany przyrostek
 nie koliduje z nazwą, która wystąpiła w pliku dosłownie. Naprawione.
+
+## Verify From a Clean Checkout
+
+Shortest path to a first result. It needs no network services, no browser, no Docker and no paid runner.
+
+| Tool | Version used by the project |
+| --- | --- |
+| Python | 3.11 (CI backend job, `backend/Dockerfile`, ruff `target-version`); 3.12 in the browser job; 3.13 also works |
+| Python packages | `requirements-dev.txt` = `requirements.txt` + pytest, httpx (needed by FastAPI's `TestClient`), ruff 0.16.8 |
+| Node.js | `engines` and `frontend/Dockerfile`: 24. The CI frontend job uses 20 and the browser job 22, which work with an `npm warn EBADENGINE` |
+
+```bash
+python -m venv .venv && . .venv/bin/activate     # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+ruff check .                                     # expected: All checks passed!
+pytest                                           # backend/tests; expected: all passed, exit 0
+```
+
+First manual check (formula-like text must stay text in the export):
+
+```bash
+uvicorn backend.app.main:app --port 8000
+printf 'label,amount\n=1+1,-12.5\n' > first.csv
+curl -F "file=@first.csv;type=text/csv" -o first.xlsx http://127.0.0.1:8000/api/csv/to-excel
+```
+
+Expected in `first.xlsx`: A2 is the text `'=1+1` (cell type `s`, not a formula) and B2 is the number `-12.5`.
+
+These steps need more than the basic setup:
+- `npm run security:check` runs `npm audit` and needs the npm registry.
+- The browser tests (`e2e/`) need Chromium. On Linux that means `playwright install --with-deps` as admin, or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
+- The CI Docker job needs a Docker daemon.
 
 ## Backend Setup
 
