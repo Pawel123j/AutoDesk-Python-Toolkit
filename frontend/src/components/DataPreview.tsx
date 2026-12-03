@@ -15,7 +15,7 @@ export function DataPreview({ columns, rows }: DataPreviewProps) {
   return (
     <div className="overflow-hidden rounded-lg border border-zinc-800 bg-zinc-950/70">
       <div className="max-h-[420px] overflow-auto">
-        <table className="min-w-full divide-y divide-zinc-800 text-sm">
+        <table className="w-max min-w-full divide-y divide-zinc-800 text-sm">
           <thead className="sticky top-0 bg-zinc-950">
             <tr>
               {columns.map((column) => (
@@ -29,7 +29,9 @@ export function DataPreview({ columns, rows }: DataPreviewProps) {
             {rows.map((row, rowIndex) => (
               <tr key={rowIndex} className="hover:bg-white/[0.03]">
                 {columns.map((column) => (
-                  <td key={column} className="max-w-[220px] truncate px-4 py-3 text-zinc-300">
+                  // Wrap instead of truncating: on a phone there is no hover, so a clipped
+                  // value (especially in the last column) could not be read at all.
+                  <td key={column} className="max-w-[220px] whitespace-normal px-4 py-3 text-zinc-300 [overflow-wrap:anywhere]">
                     {formatCell(row[column])}
                   </td>
                 ))}
