@@ -96,3 +96,38 @@ def test_failed_snapshot_flush_keeps_source_and_does_not_publish(legacy, tmp_pat
     assert not destination.exists()
     assert database.fetch_history()[0]["file_name"] == "important.csv"
     assert not list(tmp_path.glob(".history-migration-*"))
+
+
+def _count(path):
+    with closing(sqlite3.connect(path)) as connection:
+        return connection.execute("SELECT COUNT(*) FROM history").fetchone()[0]
+
+
+def test_second_run_keeps_first_copy_row_count(legacy, tmp_path):
+    destination = tmp_path / "persistent/toolkit.db"
+    database.add_history("convert_excel", "second.csv")
+    assert migrate_history(legacy, destination) == 2
+    first_copy = destination.read_bytes()
+    # Source grows between runs; the second run must neither merge nor duplicate rows.
+    database.add_history("report", "late.csv")
+    with pytest.raises(FileExistsError):
+        migrate_history(legacy, destination)
+    assert _count(destination) == 2
+    assert destination.read_bytes() == first_copy
+    assert _count(legacy) == 3
+    assert not list(destination.parent.glob(".history-migration-*"))
+
+
+def test_cli_second_run_reports_refusal_without_traceback(legacy, tmp_path):
+    destination = tmp_path / "persistent/toolkit.db"
+    environment = dict(os.environ, PYTHONPATH=str(Path(__file__).resolve().parents[1]))
+    command = [sys.executable, "-m", "app.migrate_history", str(legacy), str(destination)]
+    first = subprocess.run(command, env=environment, capture_output=True, text=True)
+    assert first.returncode == 0
+    assert first.stdout.startswith("Copied 1 history rows")
+    second = subprocess.run(command, env=environment, capture_output=True, text=True)
+    assert second.returncode == 1
+    assert "Traceback" not in second.stderr
+    assert "already exists" in second.stderr
+    assert "Nothing was copied" in second.stderr
+    assert _count(destination) == 1
