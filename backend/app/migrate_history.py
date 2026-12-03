@@ -58,7 +58,11 @@ def main() -> None:
     parser.add_argument("source", type=Path)
     parser.add_argument("destination", type=Path)
     args = parser.parse_args()
-    count = migrate_history(args.source, args.destination)
+    try:
+        count = migrate_history(args.source, args.destination)
+    except FileExistsError as exc:
+        # Expected on a second run: the first copy is never overwritten or merged.
+        parser.exit(1, f"error: {exc}. Nothing was copied; source and destination are unchanged.\n")
     print(f"Copied {count} history rows to {args.destination}; source preserved.")
 
 
