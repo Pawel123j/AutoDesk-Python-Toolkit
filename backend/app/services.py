@@ -23,9 +23,20 @@ ARCHIVE_EXTENSIONS = {".zip", ".rar", ".7z", ".tar", ".gz", ".bz2"}
 def write_excel_values(dataframe: pd.DataFrame, output_path: Path) -> None:
     """Export CSV content as values, never as executable spreadsheet formulas.
 
-    Explicit string cells keep expressions literal (including headers) without
-    inserting an apostrophe. Numeric cells keep their numeric type. XML readers
-    normalize carriage returns to line feeds in openpyxl's string output.
+    Every ``str`` cell (headers included) is written with type ``"s"`` (text),
+    so an expression stays literal even without neutralization; this function
+    does not add an apostrophe itself (see ``neutralize_formulas``). Numeric
+    cells keep their numeric type (``"n"``).
+
+    A carriage return inside text depends on openpyxl's XML writer: with lxml it
+    is escaped and read back as ``\r``; without lxml it is written raw and XML
+    readers normalize it to ``\n``. The cell type is ``"s"`` in both cases.
+
+    The header row is the CSV header as written (``attrs["source_columns"]``,
+    see ``read_source_header``), not pandas' placeholders: ``Name,Name`` stays
+    ``Name, Name`` (not ``Name.1``) and an empty header stays an empty cell
+    (not ``Unnamed: 1``). Only the written cells change; the DataFrame keeps
+    unique labels.
     """
     # Own the file handle: pandas may fail while saving/closing the workbook,
     # but Windows must still release the export before request cleanup runs.
@@ -33,7 +44,12 @@ def write_excel_values(dataframe: pd.DataFrame, output_path: Path) -> None:
         # Keep close() valid even if conversion fails before creating a sheet.
         writer.book.create_sheet("Sheet1")
         dataframe.to_excel(writer, index=False)
-        for row in writer.sheets["Sheet1"].iter_rows():
+        sheet = writer.sheets["Sheet1"]
+        source_columns = dataframe.attrs.get(SOURCE_COLUMNS_ATTR)
+        if source_columns is not None and len(source_columns) == len(dataframe.columns):
+            for cell, name in zip(sheet[1], source_columns, strict=True):
+                cell.value = name or None
+        for row in sheet.iter_rows():
             for cell in row:
                 if isinstance(cell.value, str):
                     cell.data_type = "s"
@@ -59,7 +75,31 @@ async def read_csv_upload(upload: UploadFile) -> tuple[pd.DataFrame, str]:
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Could not parse CSV file. Check its format.") from exc
 
+    source_columns = read_source_header(data, len(dataframe.columns))
+    if source_columns is not None:
+        dataframe.attrs[SOURCE_COLUMNS_ATTR] = source_columns
     return dataframe, file_name
+
+
+# pandas przepisuje nagłówki przy wczytaniu: drugie "Name" staje się "Name.1",
+# a pusty nagłówek "Unnamed: 1". Oryginał trzymamy obok ramki, żeby normalizacja
+# nazw kolumn działała na tym, co jest w pliku, a nie na artefaktach pandas.
+SOURCE_COLUMNS_ATTR = "source_columns"
+
+
+def read_source_header(data: bytes, column_count: int) -> list[str] | None:
+    """Zwraca pierwszy wiersz CSV dosłownie (pusta komórka → ``""``).
+
+    ``None``, gdy nie da się go jednoznacznie przypisać do kolumn ramki, np. gdy
+    pandas uznał pierwszą kolumnę za indeks (więcej pól w danych niż w nagłówku).
+    """
+    try:
+        header = pd.read_csv(io.BytesIO(data), header=None, nrows=1, dtype=str, keep_default_na=False)
+    except Exception:
+        return None
+    if header.empty or len(header.columns) != column_count:
+        return None
+    return [str(value) for value in header.iloc[0].tolist()]
 
 
 # Znaki, od których arkusz kalkulacyjny zaczyna interpretować komórkę jako formułę
@@ -82,8 +122,15 @@ def neutralize_formulas(dataframe: pd.DataFrame) -> pd.DataFrame:
     """
     safe = dataframe.copy()
     safe.columns = [_neutralize_cell(str(column)) for column in safe.columns]
+    source_columns = dataframe.attrs.get(SOURCE_COLUMNS_ATTR)
+    if source_columns is not None:
+        # Nowy słownik: oryginalna ramka zachowuje nienaruszony nagłówek.
+        safe.attrs = {**dataframe.attrs, SOURCE_COLUMNS_ATTR: [_neutralize_cell(c) for c in source_columns]}
     for column in safe.columns:
-        if safe[column].dtype == object:
+        # `object` is what pandas 2 infers for CSV text; `StringDtype` is the
+        # text dtype of pandas' future/3.x string inference. Skipping it would
+        # silently drop the apostrophe for every formula-like cell.
+        if safe[column].dtype == object or isinstance(safe[column].dtype, pd.StringDtype):
             safe[column] = safe[column].map(_neutralize_cell)
     return safe
 
@@ -97,7 +144,10 @@ def clean_csv(dataframe: pd.DataFrame) -> dict[str, Any]:
     duplicate_rows_removed = len(without_empty_rows) - len(without_duplicates)
 
     cleaned = without_duplicates.reset_index(drop=True).copy()
-    cleaned.columns = normalize_column_names(cleaned.columns)
+    source_columns = dataframe.attrs.get(SOURCE_COLUMNS_ATTR)
+    if source_columns is None or len(source_columns) != len(cleaned.columns):
+        source_columns = cleaned.columns
+    cleaned.columns = normalize_column_names(pd.Index(source_columns))
 
     return {
         "dataframe": cleaned,
