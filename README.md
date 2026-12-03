@@ -19,7 +19,9 @@ No paid APIs are required. Everything runs locally.
   Text starting with `=`, `+`, `-`, `@`, tab or CR gets a leading apostrophe (`=1+1` → `'=1+1`); numeric columns stay numbers,
   so `-2` is the number `-2` in a numeric column but the text `'-2` in a column that also holds text.
   The header row is written as in the CSV (a repeated header stays repeated, an empty header stays an empty cell —
-  no pandas `Name.1` / `Unnamed: 1`).
+  no pandas `Name.1` / `Unnamed: 1`). The workbook is saved under the server's name (`<csv-name>-<8 hex>.xlsx`,
+  the same `download_name` as in History; the API exposes `Content-Disposition` to the frontend's origin).
+  A failed export downloads nothing and shows the API's `detail` message.
 - Report generator with downloadable TXT or HTML reports
 - File sorter simulation for images, documents, spreadsheets, archives, and other files
 - SQLite history page with date, action type, file name, and details
