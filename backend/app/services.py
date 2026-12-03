@@ -59,7 +59,31 @@ async def read_csv_upload(upload: UploadFile) -> tuple[pd.DataFrame, str]:
     except Exception as exc:
         raise HTTPException(status_code=400, detail="Could not parse CSV file. Check its format.") from exc
 
+    source_columns = read_source_header(data, len(dataframe.columns))
+    if source_columns is not None:
+        dataframe.attrs[SOURCE_COLUMNS_ATTR] = source_columns
     return dataframe, file_name
+
+
+# pandas przepisuje nagłówki przy wczytaniu: drugie "Name" staje się "Name.1",
+# a pusty nagłówek "Unnamed: 1". Oryginał trzymamy obok ramki, żeby normalizacja
+# nazw kolumn działała na tym, co jest w pliku, a nie na artefaktach pandas.
+SOURCE_COLUMNS_ATTR = "source_columns"
+
+
+def read_source_header(data: bytes, column_count: int) -> list[str] | None:
+    """Zwraca pierwszy wiersz CSV dosłownie (pusta komórka → ``""``).
+
+    ``None``, gdy nie da się go jednoznacznie przypisać do kolumn ramki, np. gdy
+    pandas uznał pierwszą kolumnę za indeks (więcej pól w danych niż w nagłówku).
+    """
+    try:
+        header = pd.read_csv(io.BytesIO(data), header=None, nrows=1, dtype=str, keep_default_na=False)
+    except Exception:
+        return None
+    if header.empty or len(header.columns) != column_count:
+        return None
+    return [str(value) for value in header.iloc[0].tolist()]
 
 
 # Znaki, od których arkusz kalkulacyjny zaczyna interpretować komórkę jako formułę
@@ -97,7 +121,10 @@ def clean_csv(dataframe: pd.DataFrame) -> dict[str, Any]:
     duplicate_rows_removed = len(without_empty_rows) - len(without_duplicates)
 
     cleaned = without_duplicates.reset_index(drop=True).copy()
-    cleaned.columns = normalize_column_names(cleaned.columns)
+    source_columns = dataframe.attrs.get(SOURCE_COLUMNS_ATTR)
+    if source_columns is None or len(source_columns) != len(cleaned.columns):
+        source_columns = cleaned.columns
+    cleaned.columns = normalize_column_names(pd.Index(source_columns))
 
     return {
         "dataframe": cleaned,

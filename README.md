@@ -12,7 +12,9 @@ No paid APIs are required. Everything runs locally.
 ## Features
 
 - Homepage with a polished dashboard overview
-- CSV cleaner with upload, empty row removal, duplicate removal, normalized column names, and preview table
+- CSV cleaner with upload, empty row removal, duplicate removal, normalized column names, and preview table.
+  Names are normalized from the header row as written in the file: a repeated header becomes `name`, `name_2`, …
+  and an empty header becomes `column` (not pandas' `name_1` / `unnamed_1` placeholders).
 - CSV to Excel converter with downloadable XLSX output
 - Report generator with downloadable TXT or HTML reports
 - File sorter simulation for images, documents, spreadsheets, archives, and other files
@@ -114,7 +116,7 @@ i najtrudniejszy do zauważenia:
 
 | Obszar | Przykład tego, co jest sprawdzane |
 |---|---|
-| Normalizacja nazw kolumn | wynik **zawsze unikalny** — dwie kolumny o tej samej nazwie sprawiają, że przy zamianie wiersza na słownik jedna po cichu przesłania drugą |
+| Normalizacja nazw kolumn | wynik **zawsze unikalny** — dwie kolumny o tej samej nazwie sprawiają, że przy zamianie wiersza na słownik jedna po cichu przesłania drugą; liczona z nagłówka z pliku, więc `Name,Name` → `name`, `name_2`, a pusty nagłówek → `column` |
 | Czyszczenie CSV | usuwany jest wiersz *całkowicie* pusty, nie taki z jedną brakującą wartością; liczby się bilansują; ramka wejściowa nie jest modyfikowana |
 | Podgląd | `NaN` zamieniany na `null` (inaczej frontend nie sparsuje odpowiedzi), wartości jako typy Pythona a nie numpy |
 | Raporty | nazwa pliku i nazwy kolumn **escapowane** w HTML — oba pochodzą od użytkownika |
