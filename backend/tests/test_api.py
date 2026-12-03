@@ -25,6 +25,29 @@ def test_non_finite_csv_values_produce_valid_json(client):
     assert response.json()["preview"] == [{"amount": None}, {"amount": None}, {"amount": 2.0}]
 
 
+@pytest.mark.parametrize("csv_text,expected", [
+    # Powtórzony nagłówek: drugie wystąpienie dostaje `_2`, nie pandasowe `.1` → `_1`.
+    ("Name,Name,Age\nAla,Ola,3\n", ["name", "name_2", "age"]),
+    # Pusty nagłówek: nazwa zastępcza `column`, nie pandasowe `Unnamed: 1`.
+    ("Name,,Age\nAla,x,3\n", ["name", "column", "age"]),
+    # Graniczny: same puste nagłówki.
+    (",\n1,2\n", ["column", "column_2"]),
+    # Dosłowne "Name.1" w pliku nie myli się z wygenerowaną nazwą.
+    ("Name,Name.1,Name\nA,B,C\n", ["name", "name_1", "name_2"]),
+    # Wcześniej obsługiwane: wielkość liter, nazwy unikalne.
+    ("Name,name,NAME\nA,B,C\n", ["name", "name_2", "name_3"]),
+    ("First Name,E-mail\na,b\n", ["first_name", "e_mail"]),
+    # Więcej pól w danych niż w nagłówku: pandas tworzy indeks, zostaje stara ścieżka.
+    ("a,b\n1,2,3\n", ["a", "b"]),
+])
+def test_clean_normalizes_headers_as_written_in_csv(client, csv_text, expected):
+    response = client.post("/api/csv/clean", files={"file": ("headers.csv", csv_text.encode())})
+    assert response.status_code == 200
+    body = response.json()
+    assert body["columns"] == expected
+    assert list(body["preview"][0]) == expected
+
+
 @pytest.mark.parametrize("text", [
     "=1+1", "+1+1", "-1+1", "@SUM(1)", " =1+1", "\t=1+1", "\r=1+1", "Zażółć gęślą",
 ])
