@@ -154,3 +154,205 @@ def test_downloaded_sheet_and_export_error_are_distinguishable(tmp_path):
             expect(page.get_by_text(api_error, exact=True)).to_be_visible()
             expect(page.get_by_text("Downloaded", exact=False)).to_have_count(0)
             assert downloads == []
+
+
+def test_import_error_and_success_are_announced(tmp_path):
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-status-role",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 390, "height": 844})
+            page.goto(url)
+            page.get_by_role("button", name="CSV Cleaner", exact=True).click()
+            expect(page.get_by_role("alert")).to_have_count(0)
+            page.locator("#cleaner-file").set_input_files(
+                {"name": "empty.csv", "mimeType": "text/csv", "buffer": b""}
+            )
+            page.get_by_role("button", name="Clean CSV", exact=True).click()
+            # Import error: exposed as an assertive live region, not just red text.
+            expect(page.get_by_role("alert")).to_have_text("The uploaded CSV file is empty.")
+            expect(page.get_by_role("status")).to_have_count(0)
+
+            page.get_by_role("button", name="CSV to Excel", exact=True).click()
+            page.locator("#converter-file").set_input_files(
+                {"name": "orders.csv", "mimeType": "text/csv", "buffer": b"Name,Amount\nA1,1\n"}
+            )
+            with page.expect_download():
+                page.get_by_role("button", name="Convert and Download", exact=True).click()
+            # Success: polite status, never an alert.
+            expect(page.get_by_role("status")).to_contain_text("Downloaded ")
+            expect(page.get_by_role("alert")).to_have_count(0)
+
+
+def test_cancelled_file_dialog_keeps_the_chosen_file(tmp_path):
+    first = {"name": "orders-a.csv", "mimeType": "text/csv", "buffer": b"Name,Amount\nA1,1\n"}
+    second = {"name": "orders-b.csv", "mimeType": "text/csv", "buffer": b"Name,Amount\nB1,1\nB2,2\n"}
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-file-cancel",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 390, "height": 844})
+            page.goto(url)
+            page.get_by_role("button", name="CSV Cleaner", exact=True).click()
+            field = page.locator("#cleaner-file")
+            label = page.locator("label[for=cleaner-file]")
+
+            # A cancelled dialog arrives as a change with no files: keep the choice.
+            field.set_input_files(first)
+            field.set_input_files([])
+            expect(label).to_contain_text("orders-a.csv")
+            page.get_by_role("button", name="Clean CSV", exact=True).click()
+            expect(page.get_by_text("Cleaned rows", exact=True).locator("..")).to_contain_text("1")
+
+            # Same for the built-in sample.
+            page.get_by_role("button", name="Load sample CSV", exact=True).click()
+            field.set_input_files([])
+            expect(label).to_contain_text("sample-sales.csv")
+
+            # A real new choice still replaces the old one.
+            field.set_input_files(second)
+            expect(label).to_contain_text("orders-b.csv")
+            page.get_by_role("button", name="Clean CSV", exact=True).click()
+            expect(page.get_by_text("Cleaned rows", exact=True).locator("..")).to_contain_text("2")
+
+
+def test_last_preview_column_is_readable_on_phone(tmp_path):
+    long_note = "Deliver after the end of the quarter to the loading dock"
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-preview",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 390, "height": 844})
+            page.goto(url)
+            page.get_by_role("button", name="CSV Cleaner", exact=True).click()
+            page.locator("#cleaner-file").set_input_files({
+                "name": "wide.csv",
+                "mimeType": "text/csv",
+                "buffer": (
+                    "Order ID,Customer,Region,Product category,Unit price,Quantity,Note\n"
+                    f"1,Client A,North,Office supplies,12.5,3,{long_note}\n"
+                    "2,Client B,South,Furniture,99.0,1,OK\n"
+                ).encode(),
+            })
+            page.get_by_role("button", name="Clean CSV", exact=True).click()
+            last = page.get_by_role("cell", name=long_note, exact=True)
+            expect(last).to_be_visible()
+            last.scroll_into_view_if_needed()
+            state = last.evaluate(
+                """td => {
+                  const box = td.closest('.overflow-auto').getBoundingClientRect();
+                  const cell = td.getBoundingClientRect();
+                  return {
+                    clipped: td.scrollWidth > td.clientWidth || td.scrollHeight > td.clientHeight,
+                    inView: cell.left >= box.left - 1 && cell.right <= box.right + 1,
+                    pageOverflow: document.documentElement.scrollWidth > innerWidth,
+                  };
+                }"""
+            )
+            # Full text readable (wrapped, not cut with an ellipsis), reachable inside
+            # the preview's own scroll area, without widening the page.
+            assert state == {"clipped": False, "inView": True, "pageOverflow": False}
+            expect(page.get_by_role("cell", name="OK", exact=True)).to_be_visible()
+
+
+def test_unavailable_history_store_is_not_shown_as_empty(tmp_path):
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-history",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 390, "height": 844})
+            page.goto(url)
+            page.get_by_role("button", name="History", exact=True).click()
+            expect(page.get_by_text("No processing history yet.", exact=True)).to_be_visible()
+
+            database = tmp_path / "data/toolkit.db"
+            database.unlink()
+            database.write_bytes(b"not a database" * 100)
+            page.get_by_role("button", name="Refresh", exact=True).click()
+            expect(page.get_by_text("History storage is unavailable.", exact=True)).to_be_visible()
+            expect(page.get_by_text("History could not be loaded.", exact=True)).to_be_visible()
+            expect(page.get_by_text("No processing history yet.", exact=True)).to_have_count(0)

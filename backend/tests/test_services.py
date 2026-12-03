@@ -18,10 +18,13 @@ from app.services import (
     clean_csv,
     dataframe_preview,
     make_generated_path,
+    neutralize_formulas,
     normalize_column_names,
     sanitize_original_filename,
     to_json_safe,
+    write_excel_values,
 )
+from openpyxl import load_workbook
 
 # ── normalizacja nazw kolumn ────────────────────────────────────────────
 
@@ -298,3 +301,40 @@ class TestFileNames:
     def test_make_generated_path_radzi_sobie_z_nazwa_bez_dozwolonych_znakow(self, tmp_path):
         _, name = make_generated_path(tmp_path, "###.csv", ".txt")
         assert name.startswith("processed-")
+
+
+# ── typ komórki przypominającej formułę po eksporcie XLSX ───────────────
+
+def _export_cells(tmp_path, frame: pd.DataFrame) -> dict[str, tuple[object, str]]:
+    """Eksport jak w /api/csv/to-excel; zwraca {adres: (wartość, typ komórki)}."""
+    path = tmp_path / "out.xlsx"
+    write_excel_values(neutralize_formulas(frame), path)
+    workbook = load_workbook(path)
+    try:
+        return {c.coordinate: (c.value, c.data_type) for row in workbook.active.iter_rows() for c in row}
+    finally:
+        workbook.close()
+
+
+class TestFormulaLikeCellType:
+    def test_tekst_jak_formula_jest_tekstem_a_liczba_liczba(self, tmp_path):
+        # Przypadek 1: ten sam znak „-2" — w kolumnie tekstowej to tekst
+        # (z apostrofem), w kolumnie liczbowej zostaje liczbą.
+        frame = pd.DataFrame({"code": ["=1+1", "-2", "abc"], "amount": [1.5, -2.0, 3.0]})
+        cells = _export_cells(tmp_path, frame)
+        assert cells["A2"] == ("'=1+1", "s")  # nie ("=1+1", "f")
+        assert cells["A3"] == ("'-2", "s")
+        assert cells["A4"] == ("abc", "s")
+        assert cells["B3"] == (-2, "n")
+
+    def test_kolumna_string_dtype_tez_jest_neutralizowana(self, tmp_path):
+        # Przypadek 2: pandas z inferencją `string` (domyślną w pandas 3) daje
+        # StringDtype zamiast `object`; apostrof nie może wtedy zniknąć.
+        frame = pd.DataFrame({"=h": pd.Series(["=1+1", None, "ok"], dtype="string")})
+        safe = neutralize_formulas(frame)
+        assert list(safe.columns) == ["'=h"]
+        assert safe.iloc[:, 0].tolist()[0::2] == ["'=1+1", "ok"]
+        assert pd.isna(safe.iloc[1, 0])
+        cells = _export_cells(tmp_path, frame)
+        assert cells["A1"] == ("'=h", "s")
+        assert cells["A2"] == ("'=1+1", "s")
