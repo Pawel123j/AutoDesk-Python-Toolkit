@@ -98,6 +98,55 @@ def test_autodesk_csv_history(tmp_path):
             assert not errors, errors
 
 
+def test_import_error_and_success_are_announced(tmp_path):
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-status-role",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 390, "height": 844})
+            page.goto(url)
+            page.get_by_role("button", name="CSV Cleaner", exact=True).click()
+            expect(page.get_by_role("alert")).to_have_count(0)
+            page.locator("#cleaner-file").set_input_files(
+                {"name": "empty.csv", "mimeType": "text/csv", "buffer": b""}
+            )
+            page.get_by_role("button", name="Clean CSV", exact=True).click()
+            # Import error: exposed as an assertive live region, not just red text.
+            expect(page.get_by_role("alert")).to_have_text("The uploaded CSV file is empty.")
+            expect(page.get_by_role("status")).to_have_count(0)
+
+            page.get_by_role("button", name="CSV to Excel", exact=True).click()
+            page.locator("#converter-file").set_input_files(
+                {"name": "orders.csv", "mimeType": "text/csv", "buffer": b"Name,Amount\nA1,1\n"}
+            )
+            with page.expect_download():
+                page.get_by_role("button", name="Convert and Download", exact=True).click()
+            # Success: polite status, never an alert.
+            expect(page.get_by_role("status")).to_contain_text("Downloaded ")
+            expect(page.get_by_role("alert")).to_have_count(0)
+
+
 def test_cancelled_file_dialog_keeps_the_chosen_file(tmp_path):
     first = {"name": "orders-a.csv", "mimeType": "text/csv", "buffer": b"Name,Amount\nA1,1\n"}
     second = {"name": "orders-b.csv", "mimeType": "text/csv", "buffer": b"Name,Amount\nB1,1\nB2,2\n"}
