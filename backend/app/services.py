@@ -31,6 +31,12 @@ def write_excel_values(dataframe: pd.DataFrame, output_path: Path) -> None:
     A carriage return inside text depends on openpyxl's XML writer: with lxml it
     is escaped and read back as ``\r``; without lxml it is written raw and XML
     readers normalize it to ``\n``. The cell type is ``"s"`` in both cases.
+
+    The header row is the CSV header as written (``attrs["source_columns"]``,
+    see ``read_source_header``), not pandas' placeholders: ``Name,Name`` stays
+    ``Name, Name`` (not ``Name.1``) and an empty header stays an empty cell
+    (not ``Unnamed: 1``). Only the written cells change; the DataFrame keeps
+    unique labels.
     """
     # Own the file handle: pandas may fail while saving/closing the workbook,
     # but Windows must still release the export before request cleanup runs.
@@ -38,7 +44,12 @@ def write_excel_values(dataframe: pd.DataFrame, output_path: Path) -> None:
         # Keep close() valid even if conversion fails before creating a sheet.
         writer.book.create_sheet("Sheet1")
         dataframe.to_excel(writer, index=False)
-        for row in writer.sheets["Sheet1"].iter_rows():
+        sheet = writer.sheets["Sheet1"]
+        source_columns = dataframe.attrs.get(SOURCE_COLUMNS_ATTR)
+        if source_columns is not None and len(source_columns) == len(dataframe.columns):
+            for cell, name in zip(sheet[1], source_columns, strict=True):
+                cell.value = name or None
+        for row in sheet.iter_rows():
             for cell in row:
                 if isinstance(cell.value, str):
                     cell.data_type = "s"
@@ -111,6 +122,10 @@ def neutralize_formulas(dataframe: pd.DataFrame) -> pd.DataFrame:
     """
     safe = dataframe.copy()
     safe.columns = [_neutralize_cell(str(column)) for column in safe.columns]
+    source_columns = dataframe.attrs.get(SOURCE_COLUMNS_ATTR)
+    if source_columns is not None:
+        # Nowy słownik: oryginalna ramka zachowuje nienaruszony nagłówek.
+        safe.attrs = {**dataframe.attrs, SOURCE_COLUMNS_ATTR: [_neutralize_cell(c) for c in source_columns]}
     for column in safe.columns:
         # `object` is what pandas 2 infers for CSV text; `StringDtype` is the
         # text dtype of pandas' future/3.x string inference. Skipping it would

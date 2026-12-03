@@ -48,6 +48,29 @@ def test_clean_normalizes_headers_as_written_in_csv(client, csv_text, expected):
     assert list(body["preview"][0]) == expected
 
 
+@pytest.mark.parametrize("csv_text,expected_header", [
+    # Powtórzony nagłówek zostaje powtórzony, nie "Name.1".
+    ("Name,Name,Age\nAla,Ola,3\n", ["Name", "Name", "Age"]),
+    # Pusty nagłówek zostaje pustą komórką, nie "Unnamed: 1".
+    ("Name,,Age\nAla,x,3\n", ["Name", None, "Age"]),
+    # Nagłówek jak formuła nadal jest neutralizowany, także gdy się powtarza.
+    ("=1+1,=1+1\na,b\n", ["'=1+1", "'=1+1"]),
+    # Wcześniej obsługiwane: unikalne nagłówki bez zmian.
+    ("First Name,E-mail\na,b\n", ["First Name", "E-mail"]),
+    # Więcej pól w danych niż w nagłówku: pandas tworzy indeks, zostaje stara ścieżka.
+    ("a,b\n1,2,3\n", ["a", "b"]),
+])
+def test_excel_keeps_csv_headers_as_written(client, csv_text, expected_header):
+    response = client.post("/api/csv/to-excel", files={"file": ("headers.csv", csv_text.encode())})
+    assert response.status_code == 200
+    workbook = load_workbook(BytesIO(response.content))
+    sheet = workbook.active
+    assert [cell.value for cell in sheet[1]] == expected_header
+    assert all(cell.data_type == "s" for cell in sheet[1] if cell.value is not None)
+    assert sheet.max_row == 2
+    workbook.close()
+
+
 @pytest.mark.parametrize("text", [
     "=1+1", "+1+1", "-1+1", "@SUM(1)", " =1+1", "\t=1+1", "\r=1+1", "Zażółć gęślą",
 ])

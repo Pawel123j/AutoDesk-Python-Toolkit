@@ -18,6 +18,8 @@ No paid APIs are required. Everything runs locally.
 - CSV to Excel converter with downloadable XLSX output; text cells (headers included) are written as text, never as formulas.
   Text starting with `=`, `+`, `-`, `@`, tab or CR gets a leading apostrophe (`=1+1` → `'=1+1`); numeric columns stay numbers,
   so `-2` is the number `-2` in a numeric column but the text `'-2` in a column that also holds text.
+  The header row is written as in the CSV (a repeated header stays repeated, an empty header stays an empty cell —
+  no pandas `Name.1` / `Unnamed: 1`).
 - Report generator with downloadable TXT or HTML reports
 - File sorter simulation for images, documents, spreadsheets, archives, and other files
 - SQLite history page with date, action type, file name, and details
