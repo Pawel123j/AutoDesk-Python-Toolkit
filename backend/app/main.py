@@ -7,13 +7,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Literal
 
-from fastapi import FastAPI, File, HTTPException, Query, UploadFile
+from fastapi import FastAPI, File, HTTPException, Query, Request, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.background import BackgroundTask
 
-from .database import add_history, clear_history, fetch_history, init_db
+from .database import HistoryStorageError, add_history, clear_history, fetch_history, init_db
 from .schemas import (
     CleanCsvResponse,
     FileSorterRequest,
@@ -78,6 +78,13 @@ app = FastAPI(
     description="FastAPI backend for CSV cleaning, conversion, reporting, file sorting, and history logging.",
     lifespan=lifespan,
 )
+
+
+@app.exception_handler(HistoryStorageError)
+async def history_storage_unavailable(_: Request, exc: HistoryStorageError) -> JSONResponse:
+    # 503 + JSON detail (with CORS headers) instead of a bare 500: the frontend can
+    # tell "store unavailable" from "empty history" and from "server unreachable".
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
 
 ALLOWED_ORIGINS = [
     origin.strip()

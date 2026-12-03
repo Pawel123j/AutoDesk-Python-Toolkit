@@ -31,13 +31,25 @@ def init_db() -> None:
         connection.commit()
 
 
+class HistoryStorageError(RuntimeError):
+    """The history store exists in config but cannot be opened, read or written.
+
+    Distinct from an empty history: callers must not show "no history" for it.
+    """
+
+
 @contextmanager
 def get_connection() -> Iterator[sqlite3.Connection]:
-    init_db()
-    connection = sqlite3.connect(DB_PATH)
+    try:
+        init_db()
+        connection = sqlite3.connect(DB_PATH)
+    except (sqlite3.Error, OSError) as exc:
+        raise HistoryStorageError("History storage is unavailable.") from exc
     connection.row_factory = sqlite3.Row
     try:
         yield connection
+    except sqlite3.Error as exc:
+        raise HistoryStorageError("History storage is unavailable.") from exc
     finally:
         connection.close()
 
