@@ -96,3 +96,63 @@ def test_autodesk_csv_history(tmp_path):
             assert_accessible(page, REPO, "empty-history")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors, errors
+
+
+def test_last_preview_column_is_readable_on_phone(tmp_path):
+    long_note = "Deliver after the end of the quarter to the loading dock"
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-preview",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 390, "height": 844})
+            page.goto(url)
+            page.get_by_role("button", name="CSV Cleaner", exact=True).click()
+            page.locator("#cleaner-file").set_input_files({
+                "name": "wide.csv",
+                "mimeType": "text/csv",
+                "buffer": (
+                    "Order ID,Customer,Region,Product category,Unit price,Quantity,Note\n"
+                    f"1,Client A,North,Office supplies,12.5,3,{long_note}\n"
+                    "2,Client B,South,Furniture,99.0,1,OK\n"
+                ).encode(),
+            })
+            page.get_by_role("button", name="Clean CSV", exact=True).click()
+            last = page.get_by_role("cell", name=long_note, exact=True)
+            expect(last).to_be_visible()
+            last.scroll_into_view_if_needed()
+            state = last.evaluate(
+                """td => {
+                  const box = td.closest('.overflow-auto').getBoundingClientRect();
+                  const cell = td.getBoundingClientRect();
+                  return {
+                    clipped: td.scrollWidth > td.clientWidth || td.scrollHeight > td.clientHeight,
+                    inView: cell.left >= box.left - 1 && cell.right <= box.right + 1,
+                    pageOverflow: document.documentElement.scrollWidth > innerWidth,
+                  };
+                }"""
+            )
+            # Full text readable (wrapped, not cut with an ellipsis), reachable inside
+            # the preview's own scroll area, without widening the page.
+            assert state == {"clipped": False, "inView": True, "pageOverflow": False}
+            expect(page.get_by_role("cell", name="OK", exact=True)).to_be_visible()
