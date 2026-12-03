@@ -12,8 +12,16 @@ No paid APIs are required. Everything runs locally.
 ## Features
 
 - Homepage with a polished dashboard overview
-- CSV cleaner with upload, empty row removal, duplicate removal, normalized column names, and preview table
-- CSV to Excel converter with downloadable XLSX output
+- CSV cleaner with upload, empty row removal, duplicate removal, normalized column names, and preview table.
+  Names are normalized from the header row as written in the file: a repeated header becomes `name`, `name_2`, …
+  and an empty header becomes `column` (not pandas' `name_1` / `unnamed_1` placeholders).
+- CSV to Excel converter with downloadable XLSX output; text cells (headers included) are written as text, never as formulas.
+  Text starting with `=`, `+`, `-`, `@`, tab or CR gets a leading apostrophe (`=1+1` → `'=1+1`); numeric columns stay numbers,
+  so `-2` is the number `-2` in a numeric column but the text `'-2` in a column that also holds text.
+  The header row is written as in the CSV (a repeated header stays repeated, an empty header stays an empty cell —
+  no pandas `Name.1` / `Unnamed: 1`). The workbook is saved under the server's name (`<csv-name>-<8 hex>.xlsx`,
+  the same `download_name` as in History; the API exposes `Content-Disposition` to the frontend's origin).
+  A failed export downloads nothing and shows the API's `detail` message.
 - Report generator with downloadable TXT or HTML reports
 - File sorter simulation for images, documents, spreadsheets, archives, and other files
 - SQLite history page with date, action type, file name, and details
@@ -87,9 +95,9 @@ wymaga przebudowania obrazu, nie tylko restartu.
 
 ```bash
 # backend
-pip install -r requirements.txt pytest ruff
+pip install -r requirements-dev.txt   # zawiera httpx dla TestClient i ruff 0.16.8 jak w CI
 ruff check .
-pytest                    # 46 testów
+pytest
 
 # frontend
 cd frontend && npm ci
@@ -114,7 +122,7 @@ i najtrudniejszy do zauważenia:
 
 | Obszar | Przykład tego, co jest sprawdzane |
 |---|---|
-| Normalizacja nazw kolumn | wynik **zawsze unikalny** — dwie kolumny o tej samej nazwie sprawiają, że przy zamianie wiersza na słownik jedna po cichu przesłania drugą |
+| Normalizacja nazw kolumn | wynik **zawsze unikalny** — dwie kolumny o tej samej nazwie sprawiają, że przy zamianie wiersza na słownik jedna po cichu przesłania drugą; liczona z nagłówka z pliku, więc `Name,Name` → `name`, `name_2`, a pusty nagłówek → `column` |
 | Czyszczenie CSV | usuwany jest wiersz *całkowicie* pusty, nie taki z jedną brakującą wartością; liczby się bilansują; ramka wejściowa nie jest modyfikowana |
 | Podgląd | `NaN` zamieniany na `null` (inaczej frontend nie sparsuje odpowiedzi), wartości jako typy Pythona a nie numpy |
 | Raporty | nazwa pliku i nazwy kolumn **escapowane** w HTML — oba pochodzą od użytkownika |
@@ -124,6 +132,38 @@ Podczas pisania tych testów wyszedł **realny błąd** w normalizacji nazw
 kolumn: dla `["Name", "name_2", "NAME"]` powstawały dwie kolumny `name_2`.
 Licznik wystąpień nazwy bazowej nie sprawdzał, czy wygenerowany przyrostek
 nie koliduje z nazwą, która wystąpiła w pliku dosłownie. Naprawione.
+
+## Verify From a Clean Checkout
+
+Shortest path to a first result. It needs no network services, no browser, no Docker and no paid runner.
+
+| Tool | Version used by the project |
+| --- | --- |
+| Python | 3.11 (CI backend job, `backend/Dockerfile`, ruff `target-version`); 3.12 in the browser job; 3.13 also works |
+| Python packages | `requirements-dev.txt` = `requirements.txt` + pytest, httpx (needed by FastAPI's `TestClient`), ruff 0.16.8 |
+| Node.js | `engines` and `frontend/Dockerfile`: 24. The CI frontend job uses 20 and the browser job 22, which work with an `npm warn EBADENGINE` |
+
+```bash
+python -m venv .venv && . .venv/bin/activate     # Windows: .\.venv\Scripts\Activate.ps1
+pip install -r requirements-dev.txt
+ruff check .                                     # expected: All checks passed!
+pytest                                           # backend/tests; expected: all passed, exit 0
+```
+
+First manual check (formula-like text must stay text in the export):
+
+```bash
+uvicorn backend.app.main:app --port 8000
+printf 'label,amount\n=1+1,-12.5\n' > first.csv
+curl -F "file=@first.csv;type=text/csv" -o first.xlsx http://127.0.0.1:8000/api/csv/to-excel
+```
+
+Expected in `first.xlsx`: A2 is the text `'=1+1` (cell type `s`, not a formula) and B2 is the number `-12.5`.
+
+These steps need more than the basic setup:
+- `npm run security:check` runs `npm audit` and needs the npm registry.
+- The browser tests (`e2e/`) need Chromium. On Linux that means `playwright install --with-deps` as admin, or `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
+- The CI Docker job needs a Docker daemon.
 
 ## Backend Setup
 
@@ -188,7 +228,7 @@ VITE_API_BASE_URL=http://localhost:8000
 | `POST` | `/api/reports/generate?format=txt` | Generate downloadable text report |
 | `POST` | `/api/reports/generate?format=html` | Generate downloadable HTML report |
 | `POST` | `/api/file-sorter/simulate` | Categorize example file names |
-| `GET` | `/api/history` | Read processing history |
+| `GET` | `/api/history` | Read processing history (`503` with `detail` when the SQLite store cannot be read; an empty store is `200` with `items: []`) |
 | `DELETE` | `/api/history` | Clear processing history |
 
 ## Development Notes
@@ -196,6 +236,10 @@ VITE_API_BASE_URL=http://localhost:8000
 - Uploaded CSV files are processed in memory and capped at 10 MB.
 - Generated downloads are written to `backend/generated/`, which is ignored by Git.
 - SQLite history is stored in `backend/data/toolkit.db`, which is ignored by Git.
+- To move history to a new `AUTODESK_DATA_DIR`, run `python -m app.migrate_history OLD/toolkit.db NEW/toolkit.db`
+  from `backend/` before starting the app there. It copies a validated snapshot and prints the row count.
+  A second run (or any existing destination, including an empty one created by starting the app first)
+  is refused with exit code 1: nothing is copied, merged or duplicated, and both files stay unchanged.
 - The backend is split into routes, services, schemas, and database helpers for readability.
 - The frontend uses reusable upload, status, and preview components.
 
@@ -251,6 +295,6 @@ Narzędzie nie ma kont użytkowników — jest przeznaczone do uruchamiania loka
 - `docker compose` publikuje backend i frontend wyłącznie na `127.0.0.1`.
 - API przyjmuje tylko nagłówek `Host` z listy `AUTODESK_ALLOWED_HOSTS` (domyślnie `localhost,127.0.0.1,[::1]`) — ochrona przed DNS rebinding.
 - Żądania zmieniające stan (`POST`/`DELETE`) z nagłówkiem `Origin` spoza `CORS_ORIGINS` są odrzucane (403), więc obca strona otwarta w przeglądarce nie może wysłać plików ani wyczyścić historii.
-- Eksport do Excela neutralizuje tekst zaczynający się od `=`, `+`, `-`, `@` (CSV/Formula Injection).
+- Eksport do Excela neutralizuje tekst zaczynający się od `=`, `+`, `-`, `@`, tabulatora lub CR (CSV/Formula Injection); komórki tekstowe mają typ tekstowy, kolumny liczbowe zostają liczbami.
 
 Udostępnienie narzędzia w sieci wymaga reverse proxy z uwierzytelnianiem — API samo w sobie go nie zapewnia.
