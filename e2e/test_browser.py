@@ -156,3 +156,43 @@ def test_last_preview_column_is_readable_on_phone(tmp_path):
             # the preview's own scroll area, without widening the page.
             assert state == {"clipped": False, "inView": True, "pageOverflow": False}
             expect(page.get_by_role("cell", name="OK", exact=True)).to_be_visible()
+
+
+def test_unavailable_history_store_is_not_shown_as_empty(tmp_path):
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-history",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 390, "height": 844})
+            page.goto(url)
+            page.get_by_role("button", name="History", exact=True).click()
+            expect(page.get_by_text("No processing history yet.", exact=True)).to_be_visible()
+
+            database = tmp_path / "data/toolkit.db"
+            database.unlink()
+            database.write_bytes(b"not a database" * 100)
+            page.get_by_role("button", name="Refresh", exact=True).click()
+            expect(page.get_by_text("History storage is unavailable.", exact=True)).to_be_visible()
+            expect(page.get_by_text("History could not be loaded.", exact=True)).to_be_visible()
+            expect(page.get_by_text("No processing history yet.", exact=True)).to_have_count(0)

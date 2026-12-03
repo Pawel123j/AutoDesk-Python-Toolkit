@@ -91,6 +91,8 @@ function App() {
       setHistory(response.items);
       setHistoryError(null);
     } catch (error) {
+      // Rows from an earlier read are no longer confirmed by the store.
+      setHistory([]);
       setHistoryError(error instanceof Error ? error.message : "Could not load history.");
     }
   }, []);
@@ -573,7 +575,7 @@ function HistoryView({
               ) : (
                 <tr>
                   <td colSpan={4} className="px-4 py-8 text-center text-zinc-500">
-                    No processing history yet.
+                    {error ? "History could not be loaded." : "No processing history yet."}
                   </td>
                 </tr>
               )}
