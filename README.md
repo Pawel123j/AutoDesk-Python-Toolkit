@@ -15,7 +15,8 @@ No paid APIs are required. Everything runs locally.
 - CSV cleaner with upload, empty row removal, duplicate removal, normalized column names, and preview table.
   Names are normalized from the header row as written in the file: a repeated header becomes `name`, `name_2`, …
   and an empty header becomes `column` (not pandas' `name_1` / `unnamed_1` placeholders).
-- CSV to Excel converter with downloadable XLSX output
+- CSV to Excel converter with downloadable XLSX output; the header row is written as in the CSV
+  (a repeated header stays repeated, an empty header stays an empty cell — no pandas `Name.1` / `Unnamed: 1`).
 - Report generator with downloadable TXT or HTML reports
 - File sorter simulation for images, documents, spreadsheets, archives, and other files
 - SQLite history page with date, action type, file name, and details
