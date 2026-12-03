@@ -22,7 +22,13 @@ export function FileField({ id, file, onChange, helper }: FileFieldProps) {
         type="file"
         accept=".csv,text/csv"
         className="sr-only"
-        onChange={(event) => onChange(event.target.files?.[0] ?? null)}
+        onChange={(event) => {
+          // Some browsers report a cancelled dialog as a change with an empty
+          // FileList. Cancelling must keep the current choice, so only a real
+          // file replaces it.
+          const chosen = event.target.files?.[0];
+          if (chosen) onChange(chosen);
+        }}
       />
     </label>
     <button type="button" className="rounded-md border border-zinc-600 px-4 py-2 text-sm font-semibold text-teal-200 hover:bg-zinc-800" onClick={() => onChange(new File(["Name,Amount\nAda,10\nAda,10\nGrace,20\n,\n"], "sample-sales.csv", { type: "text/csv" }))}>Load sample CSV</button>

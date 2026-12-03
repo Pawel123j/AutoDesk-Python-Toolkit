@@ -96,3 +96,56 @@ def test_autodesk_csv_history(tmp_path):
             assert_accessible(page, REPO, "empty-history")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors, errors
+
+
+def test_cancelled_file_dialog_keeps_the_chosen_file(tmp_path):
+    first = {"name": "orders-a.csv", "mimeType": "text/csv", "buffer": b"Name,Amount\nA1,1\n"}
+    second = {"name": "orders-b.csv", "mimeType": "text/csv", "buffer": b"Name,Amount\nB1,1\nB2,2\n"}
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-file-cancel",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 390, "height": 844})
+            page.goto(url)
+            page.get_by_role("button", name="CSV Cleaner", exact=True).click()
+            field = page.locator("#cleaner-file")
+            label = page.locator("label[for=cleaner-file]")
+
+            # A cancelled dialog arrives as a change with no files: keep the choice.
+            field.set_input_files(first)
+            field.set_input_files([])
+            expect(label).to_contain_text("orders-a.csv")
+            page.get_by_role("button", name="Clean CSV", exact=True).click()
+            expect(page.get_by_text("Cleaned rows", exact=True).locator("..")).to_contain_text("1")
+
+            # Same for the built-in sample.
+            page.get_by_role("button", name="Load sample CSV", exact=True).click()
+            field.set_input_files([])
+            expect(label).to_contain_text("sample-sales.csv")
+
+            # A real new choice still replaces the old one.
+            field.set_input_files(second)
+            expect(label).to_contain_text("orders-b.csv")
+            page.get_by_role("button", name="Clean CSV", exact=True).click()
+            expect(page.get_by_text("Cleaned rows", exact=True).locator("..")).to_contain_text("2")
