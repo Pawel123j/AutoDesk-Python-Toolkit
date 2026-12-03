@@ -150,3 +150,31 @@ def test_download_is_complete_and_only_request_export_is_cleaned(client, endpoin
     assert list(main.GENERATED_DIR.iterdir()) == [existing]
     assert existing.read_text() == "keep this file"
     assert len(client.get("/api/history").json()["items"]) == 1
+
+
+def test_empty_history_and_unavailable_store_are_distinguishable(client):
+    # Empty but available store: 200 with no items.
+    assert client.get("/api/history").json() == {"items": []}
+    client.post("/api/file-sorter/simulate", json={"file_names": ["a.png"]})
+    assert len(client.get("/api/history").json()["items"]) == 1
+
+    # Store becomes unreadable after startup: not an empty list, not a bare 500.
+    database.DB_PATH.unlink()
+    database.DB_PATH.write_bytes(b"not a database" * 100)
+    origin = "http://localhost:5173"
+    for method in ("GET", "DELETE"):
+        response = client.request(method, "/api/history", headers={"Origin": origin})
+        assert response.status_code == 503
+        assert response.json() == {"detail": "History storage is unavailable."}
+        # CORS headers present, so the browser can read the detail.
+        assert response.headers["access-control-allow-origin"] == origin
+
+
+def test_history_dir_that_is_a_file_reports_unavailable_store(client, tmp_path, monkeypatch):
+    blocked = tmp_path / "blocked"
+    blocked.write_text("a file where the data directory should be")
+    monkeypatch.setattr(database, "DATA_DIR", blocked)
+    monkeypatch.setattr(database, "DB_PATH", blocked / "toolkit.db")
+    response = client.get("/api/history")
+    assert response.status_code == 503
+    assert response.json()["detail"] == "History storage is unavailable."

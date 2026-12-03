@@ -194,7 +194,7 @@ VITE_API_BASE_URL=http://localhost:8000
 | `POST` | `/api/reports/generate?format=txt` | Generate downloadable text report |
 | `POST` | `/api/reports/generate?format=html` | Generate downloadable HTML report |
 | `POST` | `/api/file-sorter/simulate` | Categorize example file names |
-| `GET` | `/api/history` | Read processing history |
+| `GET` | `/api/history` | Read processing history (`503` with `detail` when the SQLite store cannot be read; an empty store is `200` with `items: []`) |
 | `DELETE` | `/api/history` | Clear processing history |
 
 ## Development Notes
