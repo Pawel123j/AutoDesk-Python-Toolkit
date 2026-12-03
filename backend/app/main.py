@@ -107,6 +107,9 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # The frontend runs on another origin; without this, fetch() cannot read the
+    # attachment name and every export is saved under the client fallback name.
+    expose_headers=["Content-Disposition"],
 )
 
 

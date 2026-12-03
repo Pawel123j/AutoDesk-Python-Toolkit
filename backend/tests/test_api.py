@@ -100,3 +100,32 @@ def test_download_is_complete_and_only_request_export_is_cleaned(client, endpoin
     assert list(main.GENERATED_DIR.iterdir()) == [existing]
     assert existing.read_text() == "keep this file"
     assert len(client.get("/api/history").json()["items"]) == 1
+
+
+@pytest.mark.parametrize("endpoint,extension", [
+    ("/api/csv/to-excel", ".xlsx"), ("/api/reports/generate?format=txt", ".txt"),
+])
+def test_cross_origin_download_exposes_attachment_name(client, endpoint, extension):
+    origin = "http://localhost:5173"
+    response = client.post(
+        endpoint, files={"file": ("orders.csv", b"Name,Amount\nA1,1\n")}, headers={"Origin": origin}
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == origin
+    exposed = [h.strip().lower() for h in response.headers["access-control-expose-headers"].split(",")]
+    assert "content-disposition" in exposed
+    download_name = client.get("/api/history").json()["items"][0]["details"]["download_name"]
+    assert download_name.startswith("orders-") and download_name.endswith(extension)
+    assert f'filename="{download_name}"' in response.headers["content-disposition"]
+
+
+def test_export_error_is_json_without_attachment(client):
+    response = client.post(
+        "/api/csv/to-excel",
+        files={"file": ("orders.csv", b"Name,Amount\nA\x011,1\n")},
+        headers={"Origin": "http://localhost:5173"},
+    )
+    assert response.status_code == 500
+    assert response.headers["content-type"] == "application/json"
+    assert response.json() == {"detail": "Could not convert CSV to Excel. Please retry."}
+    assert "content-disposition" not in response.headers

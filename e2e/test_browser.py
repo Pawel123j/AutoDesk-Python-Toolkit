@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -96,3 +97,60 @@ def test_autodesk_csv_history(tmp_path):
             assert_accessible(page, REPO, "empty-history")
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
             assert not errors, errors
+
+
+def test_downloaded_sheet_and_export_error_are_distinguishable(tmp_path):
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-download",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 390, "height": 844})
+            page.goto(url)
+            page.get_by_role("button", name="CSV to Excel", exact=True).click()
+            field = page.locator("#converter-file")
+
+            # Success: the sheet is saved under the server's attachment name.
+            valid = b"Name,Amount\nA1,1\n"
+            field.set_input_files({"name": "orders.csv", "mimeType": "text/csv", "buffer": valid})
+            with page.expect_download() as download:
+                page.get_by_role("button", name="Convert and Download", exact=True).click()
+            name = download.value.suggested_filename
+            assert re.fullmatch(r"orders-[0-9a-f]{8}\.xlsx", name), name
+            assert Path(download.value.path()).read_bytes()[:2] == b"PK"
+            expect(page.get_by_text(f"Downloaded {name}", exact=True)).to_be_visible()
+            page.get_by_role("button", name="History", exact=True).click()
+            expect(page.get_by_text(f"download_name: {name}", exact=False)).to_be_visible()
+
+            # Export error: message from the API, no file saved.
+            page.get_by_role("button", name="CSV to Excel", exact=True).click()
+            downloads = []
+            page.on("download", lambda d: downloads.append(d))
+            field = page.locator("#converter-file")
+            invalid = b"Name,Amount\nA\x011,1\n"  # control character: XLSX cannot store it
+            field.set_input_files({"name": "orders.csv", "mimeType": "text/csv", "buffer": invalid})
+            page.get_by_role("button", name="Convert and Download", exact=True).click()
+            api_error = "Could not convert CSV to Excel. Please retry."
+            expect(page.get_by_text(api_error, exact=True)).to_be_visible()
+            expect(page.get_by_text("Downloaded", exact=False)).to_have_count(0)
+            assert downloads == []

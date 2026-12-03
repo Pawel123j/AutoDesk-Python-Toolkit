@@ -13,7 +13,9 @@ No paid APIs are required. Everything runs locally.
 
 - Homepage with a polished dashboard overview
 - CSV cleaner with upload, empty row removal, duplicate removal, normalized column names, and preview table
-- CSV to Excel converter with downloadable XLSX output
+- CSV to Excel converter with downloadable XLSX output, saved under the server's name (`<csv-name>-<8 hex>.xlsx`,
+  the same `download_name` as in History; the API exposes `Content-Disposition` to the frontend's origin).
+  A failed export downloads nothing and shows the API's `detail` message.
 - Report generator with downloadable TXT or HTML reports
 - File sorter simulation for images, documents, spreadsheets, archives, and other files
 - SQLite history page with date, action type, file name, and details
