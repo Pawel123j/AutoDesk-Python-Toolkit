@@ -196,6 +196,10 @@ VITE_API_BASE_URL=http://localhost:8000
 - Uploaded CSV files are processed in memory and capped at 10 MB.
 - Generated downloads are written to `backend/generated/`, which is ignored by Git.
 - SQLite history is stored in `backend/data/toolkit.db`, which is ignored by Git.
+- To move history to a new `AUTODESK_DATA_DIR`, run `python -m app.migrate_history OLD/toolkit.db NEW/toolkit.db`
+  from `backend/` before starting the app there. It copies a validated snapshot and prints the row count.
+  A second run (or any existing destination, including an empty one created by starting the app first)
+  is refused with exit code 1: nothing is copied, merged or duplicated, and both files stay unchanged.
 - The backend is split into routes, services, schemas, and database helpers for readability.
 - The frontend uses reusable upload, status, and preview components.
 
