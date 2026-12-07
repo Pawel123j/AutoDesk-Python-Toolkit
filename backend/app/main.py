@@ -183,6 +183,42 @@ async def csv_to_excel_endpoint(file: UploadFile = File(...)) -> FileResponse:
     )
 
 
+@app.post("/api/csv/clean/to-excel", tags=["CSV"])
+async def cleaned_csv_to_excel_endpoint(file: UploadFile = File(...)) -> FileResponse:
+    """Download exactly the dataset the CSV Cleaner previews, as XLSX.
+
+    Uses the same ``clean_csv`` transformation as ``/api/csv/clean`` (blank rows
+    and duplicates removed, normalized headers, same column and row order); the
+    preview shows the first rows, the workbook holds all of them. Formula-like
+    text is neutralized exactly like in the plain CSV to Excel export (AD-02).
+    """
+    dataframe, file_name = await read_csv_upload(file)
+    result = clean_csv(dataframe)
+    cleaned = result["dataframe"]
+
+    def write(output_path: Path, download_name: str) -> None:
+        try:
+            write_excel_values(neutralize_formulas(cleaned), output_path)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=500, detail="Could not export cleaned CSV to Excel. Please retry."
+            ) from exc
+        add_history(
+            action_type="CSV Cleaner XLSX", file_name=file_name,
+            details={
+                "download_name": download_name,
+                "cleaned_rows": result["cleaned_rows"],
+                "duplicate_rows_removed": result["duplicate_rows_removed"],
+                "columns": len(cleaned.columns),
+            },
+        )
+
+    return temporary_download(
+        f"{Path(file_name).stem}-cleaned.csv", ".xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", write,
+    )
+
+
 @app.post("/api/reports/generate", tags=["Reports"])
 async def report_generator_endpoint(
     file: UploadFile = File(...),

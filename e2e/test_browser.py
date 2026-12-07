@@ -356,3 +356,82 @@ def test_unavailable_history_store_is_not_shown_as_empty(tmp_path):
             expect(page.get_by_text("History storage is unavailable.", exact=True)).to_be_visible()
             expect(page.get_by_text("History could not be loaded.", exact=True)).to_be_visible()
             expect(page.get_by_text("No processing history yet.", exact=True)).to_have_count(0)
+
+
+def test_cleaned_xlsx_download_matches_preview(tmp_path):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    with static_site(REPO / "frontend/dist") as url:
+        env = {
+            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
+            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "CORS_ORIGINS": url,
+        }
+        with (
+            application(
+                "autodesk-cleaned-xlsx",
+                [
+                    os.environ.get("E2E_API_PYTHON", sys.executable),
+                    "-m",
+                    "uvicorn",
+                    "app.main:app",
+                    "--host",
+                    "127.0.0.1",
+                    "--port",
+                    "18320",
+                ],
+                REPO / "backend",
+                "http://127.0.0.1:18320/api/health",
+                env,
+            ),
+            browser() as b,
+        ):
+            page = b.new_page(viewport={"width": 1280, "height": 900})
+            page.goto(url)
+            page.get_by_role("button", name="CSV Cleaner", exact=True).click()
+            source = (
+                b"Name,Name,Amount\n"
+                b"Ada,Lovelace,10\n"
+                b"=SUM(1;2),@cmd,5\n"
+                b"Ada,Lovelace,10\n"
+                b",,\n"
+                b"Grace,Hopper,20\n"
+            )
+            page.locator("#cleaner-file").set_input_files(
+                {"name": "people.csv", "mimeType": "text/csv", "buffer": source}
+            )
+            page.get_by_role("button", name="Clean CSV", exact=True).click()
+            expect(page.get_by_text("Duplicates removed", exact=True).locator("..")).to_contain_text("1")
+
+            table = page.locator("table").first
+            preview_header = [t.strip() for t in table.locator("thead th").all_inner_texts()]
+            preview_rows = [
+                [t.strip() for t in row.locator("td").all_inner_texts()]
+                for row in table.locator("tbody tr").all()
+            ]
+            assert preview_header == ["name", "name_2", "amount"]
+            assert len(preview_rows) == 3
+
+            with page.expect_download() as download:
+                page.get_by_role("button", name="Pobierz oczyszczony XLSX", exact=True).click()
+            name = download.value.suggested_filename
+            assert re.fullmatch(r"people-cleaned-[0-9a-f]{8}\.xlsx", name), name
+            expect(page.get_by_text(f"Downloaded {name}", exact=True)).to_be_visible()
+
+            sheet = load_workbook(BytesIO(Path(download.value.path()).read_bytes())).active
+            rows = [[cell.value for cell in row] for row in sheet.iter_rows()]
+            assert rows[0] == preview_header
+
+            def as_preview(value):
+                # DataPreview renders missing values as "null" and everything else via String().
+                return "null" if value is None else str(value)
+
+            body = [[as_preview(v) for v in row] for row in rows[1:]]
+            # The workbook keeps formula-like text as neutralized text; otherwise identical.
+            expected = [
+                ["'" + v if v.startswith(("=", "+", "-", "@")) else v for v in row] for row in preview_rows
+            ]
+            assert body == expected, (body, preview_rows)
+            assert rows[2][:2] == ["'=SUM(1;2)", "'@cmd"]
