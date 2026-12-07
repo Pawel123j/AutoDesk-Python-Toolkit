@@ -256,8 +256,14 @@ function HomeView({ history, onNavigate }: { history: HistoryItem[]; onNavigate:
 function CleanerView({ onComplete }: { onComplete: () => Promise<void> }) {
   const [file, setFile] = useState<File | null>(null);
   const [result, setResult] = useState<CleanCsvResponse | null>(null);
+  // The file the current preview was built from: the XLSX download must match the
+  // preview on screen, even if another file was picked in the meantime.
+  const [cleanedFile, setCleanedFile] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [downloadName, setDownloadName] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -267,14 +273,35 @@ function CleanerView({ onComplete }: { onComplete: () => Promise<void> }) {
     }
     setLoading(true);
     setError(null);
+    setExportError(null);
+    setDownloadName(null);
     try {
       const response = await cleanCsv(file);
       setResult(response);
+      setCleanedFile(file);
       await onComplete();
     } catch (err) {
       setError(err instanceof Error ? err.message : "CSV cleaning failed.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleDownloadXlsx() {
+    if (!cleanedFile) {
+      return;
+    }
+    setExporting(true);
+    setExportError(null);
+    setDownloadName(null);
+    try {
+      const name = await uploadAndDownload("/api/csv/clean/to-excel", cleanedFile, "cleaned.xlsx");
+      setDownloadName(name);
+      await onComplete();
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : "Cleaned XLSX export failed.");
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -304,6 +331,20 @@ function CleanerView({ onComplete }: { onComplete: () => Promise<void> }) {
             <Metric label="Empty rows removed" value={result.empty_rows_removed.toString()} tone="amber" />
             <Metric label="Duplicates removed" value={result.duplicate_rows_removed.toString()} tone="pink" />
           </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={handleDownloadXlsx}
+              disabled={exporting || !cleanedFile}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-emerald-400/40 bg-emerald-400/10 px-5 py-2.5 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-400/20 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {exporting ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
+              {exporting ? "Working..." : "Pobierz oczyszczony XLSX"}
+            </button>
+            <p className="text-xs text-zinc-400">Same columns, order and rows as the preview, with every cleaned row.</p>
+          </div>
+          {exportError && <StatusMessage tone="error">{exportError}</StatusMessage>}
+          {downloadName && <StatusMessage tone="success">Downloaded {downloadName}</StatusMessage>}
           <DataPreview columns={result.columns} rows={result.preview} />
         </div>
       )}

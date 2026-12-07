@@ -15,6 +15,7 @@ No paid APIs are required. Everything runs locally.
 - CSV cleaner with upload, empty row removal, duplicate removal, normalized column names, and preview table.
   Names are normalized from the header row as written in the file: a repeated header becomes `name`, `name_2`, …
   and an empty header becomes `column` (not pandas' `name_1` / `unnamed_1` placeholders).
+- CSV Cleaner "Pobierz oczyszczony XLSX" button: downloads the full cleaned dataset with the same columns, column order and row order as the preview (formula-like text neutralized like in the converter).
 - CSV to Excel converter with downloadable XLSX output; text cells (headers included) are written as text, never as formulas.
   Text starting with `=`, `+`, `-`, `@`, tab or CR gets a leading apostrophe (`=1+1` → `'=1+1`); numeric columns stay numbers,
   so `-2` is the number `-2` in a numeric column but the text `'-2` in a column that also holds text.
@@ -225,6 +226,7 @@ VITE_API_BASE_URL=http://localhost:8000
 | `GET` | `/api/health` | Service health check |
 | `POST` | `/api/csv/clean` | Clean CSV and return preview JSON |
 | `POST` | `/api/csv/to-excel` | Convert CSV to downloadable XLSX |
+| `POST` | `/api/csv/clean/to-excel` | Download the cleaned CSV (same transformation as the preview) as XLSX |
 | `POST` | `/api/reports/generate?format=txt` | Generate downloadable text report |
 | `POST` | `/api/reports/generate?format=html` | Generate downloadable HTML report |
 | `POST` | `/api/file-sorter/simulate` | Categorize example file names |

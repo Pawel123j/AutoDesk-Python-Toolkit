@@ -148,6 +148,10 @@ def clean_csv(dataframe: pd.DataFrame) -> dict[str, Any]:
     if source_columns is None or len(source_columns) != len(cleaned.columns):
         source_columns = cleaned.columns
     cleaned.columns = normalize_column_names(pd.Index(source_columns))
+    # pandas przenosi `attrs` przez dropna/copy. Oczyszczona ramka ma już własne,
+    # znormalizowane nagłówki, więc surowy nagłówek z pliku nie może do niej trafić
+    # — inaczej eksport XLSX nadpisałby kolumny podglądu oryginalnymi nazwami.
+    cleaned.attrs.pop(SOURCE_COLUMNS_ATTR, None)
 
     return {
         "dataframe": cleaned,
