@@ -255,7 +255,7 @@ VITE_API_BASE_URL=http://localhost:8000
 
 ## Licencja
 
-MIT — patrz [LICENSE](LICENSE).
+Wszelkie prawa zastrzeżone. © 2026 Paweł Jankowicz. Bez pisemnej zgody autora nie wolno używać, kopiować, modyfikować ani rozpowszechniać kodu. Szczegóły: [LICENSE](LICENSE).
 
 ## Weryfikacja środowiska — 2026-10-17
 
