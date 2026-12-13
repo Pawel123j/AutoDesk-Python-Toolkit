@@ -84,6 +84,10 @@ docker compose up --build
 - Frontend: http://localhost:5173
 - API i dokumentacja: http://localhost:8000/docs
 
+The frontend container listens on port 8080 as UID 101. Compose publishes it on loopback
+port 5173, drops all Linux capabilities and mounts a temporary writable directory at
+`/tmp`. Keep the root filesystem read-only when deploying the image separately.
+
 Obraz backendu działa **bez roota** i ma healthcheck; frontend jest
 budowany w osobnym etapie, więc do obrazu wynikowego nie trafia ani
 `node_modules`, ani kod źródłowy — sam katalog `dist` serwowany przez nginx.
