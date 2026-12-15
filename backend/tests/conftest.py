@@ -3,4 +3,4 @@
 import os
 
 # TestClient wysyła nagłówek Host "testserver"; dopuszczamy go wyłącznie w testach.
-os.environ.setdefault("AUTODESK_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")
+os.environ.setdefault("TABELION_ALLOWED_HOSTS", "localhost,127.0.0.1,testserver")

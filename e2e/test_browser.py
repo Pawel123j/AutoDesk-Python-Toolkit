@@ -10,16 +10,16 @@ from playwright.sync_api import expect
 REPO = Path(__file__).resolve().parents[1]
 
 
-def test_autodesk_csv_history(tmp_path):
+def test_tabelion_csv_history(tmp_path):
     with static_site(REPO / "frontend/dist") as url:
         env = {
-            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
-            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "TABELION_DATA_DIR": str(tmp_path / "data"),
+            "TABELION_GENERATED_DIR": str(tmp_path / "generated"),
             "CORS_ORIGINS": url,
         }
         with (
             application(
-                "autodesk",
+                "tabelion",
                 [
                     os.environ.get("E2E_API_PYTHON", sys.executable),
                     "-m",
@@ -102,13 +102,13 @@ def test_autodesk_csv_history(tmp_path):
 def test_downloaded_sheet_and_export_error_are_distinguishable(tmp_path):
     with static_site(REPO / "frontend/dist") as url:
         env = {
-            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
-            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "TABELION_DATA_DIR": str(tmp_path / "data"),
+            "TABELION_GENERATED_DIR": str(tmp_path / "generated"),
             "CORS_ORIGINS": url,
         }
         with (
             application(
-                "autodesk-download",
+                "tabelion-download",
                 [
                     os.environ.get("E2E_API_PYTHON", sys.executable),
                     "-m",
@@ -159,13 +159,13 @@ def test_downloaded_sheet_and_export_error_are_distinguishable(tmp_path):
 def test_import_error_and_success_are_announced(tmp_path):
     with static_site(REPO / "frontend/dist") as url:
         env = {
-            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
-            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "TABELION_DATA_DIR": str(tmp_path / "data"),
+            "TABELION_GENERATED_DIR": str(tmp_path / "generated"),
             "CORS_ORIGINS": url,
         }
         with (
             application(
-                "autodesk-status-role",
+                "tabelion-status-role",
                 [
                     os.environ.get("E2E_API_PYTHON", sys.executable),
                     "-m",
@@ -210,13 +210,13 @@ def test_cancelled_file_dialog_keeps_the_chosen_file(tmp_path):
     second = {"name": "orders-b.csv", "mimeType": "text/csv", "buffer": b"Name,Amount\nB1,1\nB2,2\n"}
     with static_site(REPO / "frontend/dist") as url:
         env = {
-            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
-            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "TABELION_DATA_DIR": str(tmp_path / "data"),
+            "TABELION_GENERATED_DIR": str(tmp_path / "generated"),
             "CORS_ORIGINS": url,
         }
         with (
             application(
-                "autodesk-file-cancel",
+                "tabelion-file-cancel",
                 [
                     os.environ.get("E2E_API_PYTHON", sys.executable),
                     "-m",
@@ -262,13 +262,13 @@ def test_last_preview_column_is_readable_on_phone(tmp_path):
     long_note = "Deliver after the end of the quarter to the loading dock"
     with static_site(REPO / "frontend/dist") as url:
         env = {
-            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
-            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "TABELION_DATA_DIR": str(tmp_path / "data"),
+            "TABELION_GENERATED_DIR": str(tmp_path / "generated"),
             "CORS_ORIGINS": url,
         }
         with (
             application(
-                "autodesk-preview",
+                "tabelion-preview",
                 [
                     os.environ.get("E2E_API_PYTHON", sys.executable),
                     "-m",
@@ -321,13 +321,13 @@ def test_last_preview_column_is_readable_on_phone(tmp_path):
 def test_unavailable_history_store_is_not_shown_as_empty(tmp_path):
     with static_site(REPO / "frontend/dist") as url:
         env = {
-            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
-            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "TABELION_DATA_DIR": str(tmp_path / "data"),
+            "TABELION_GENERATED_DIR": str(tmp_path / "generated"),
             "CORS_ORIGINS": url,
         }
         with (
             application(
-                "autodesk-history",
+                "tabelion-history",
                 [
                     os.environ.get("E2E_API_PYTHON", sys.executable),
                     "-m",
@@ -365,13 +365,13 @@ def test_cleaned_xlsx_download_matches_preview(tmp_path):
 
     with static_site(REPO / "frontend/dist") as url:
         env = {
-            "AUTODESK_DATA_DIR": str(tmp_path / "data"),
-            "AUTODESK_GENERATED_DIR": str(tmp_path / "generated"),
+            "TABELION_DATA_DIR": str(tmp_path / "data"),
+            "TABELION_GENERATED_DIR": str(tmp_path / "generated"),
             "CORS_ORIGINS": url,
         }
         with (
             application(
-                "autodesk-cleaned-xlsx",
+                "tabelion-cleaned-xlsx",
                 [
                     os.environ.get("E2E_API_PYTHON", sys.executable),
                     "-m",

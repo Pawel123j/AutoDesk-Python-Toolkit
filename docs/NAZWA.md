@@ -1,64 +1,46 @@
-# Nazwa projektu — propozycja zmiany
+# Nazwa projektu — decyzja
 
-**Nic nie zostało zmienione.** Ten dokument opisuje problem i możliwe
-rozwiązania; decyzja należy do autora.
+**Status: zmieniona.** Projekt nazywa się teraz **Tabelion**.
 
-## Problem
+## Dlaczego zmiana
 
-Projekt nazywa się **AutoDesk Python Toolkit**. **Autodesk, Inc.** to
-istniejąca firma i zarejestrowany znak towarowy — twórca AutoCAD-a, Mayi,
-Fusion 360 i 3ds Maxa.
+Poprzednia nazwa, „AutoDesk Python Toolkit”, kolidowała z nazwą firmy
+Autodesk, Inc. (AutoCAD, Maya, Fusion 360) i jej znakiem towarowym, choć
+projekt nie ma z nią żadnego związku. Osoba oglądająca portfolio mogła
+spodziewać się integracji z produktami tej firmy, a dostawała narzędzie
+do plików CSV i Excela.
 
-Ten projekt nie ma z nią żadnego związku. Jest to lokalne narzędzie do
-czyszczenia plików CSV, konwersji do Excela i generowania raportów.
+Tymczasowa nazwa w interfejsie, „CSV Workbench”, była czytelna, ale
+bardzo popularna — nie wyróżniała projektu.
 
-Konsekwencje są dwie i obie realne:
+## Dlaczego „Tabelion”
 
-1. **Praktyczna.** Ktoś, kto zobaczy tę nazwę w portfolio, spodziewa się
-   integracji z produktami Autodesku albo pracy z plikami DWG. Dostaje
-   narzędzie do arkuszy — i przez pierwszą minutę zastanawia się, czy
-   czegoś nie przeoczył. To jest odwrotność tego, do czego służy portfolio.
-2. **Prawna.** Używanie cudzego znaku towarowego w nazwie własnego
-   projektu bywa problematyczne, nawet przy braku złej woli i przy
-   projekcie niekomercyjnym. Nie jest to porada prawna — to sygnał, że
-   warto się nad tym zastanowić, zanim projekt gdziekolwiek pójdzie dalej.
+- Gra słów: *tabela* + *tabellion* (dawny urzędnik spisujący i
+  uwierzytelniający dokumenty). Pasuje do narzędzia, które porządkuje
+  tabele i bezpiecznie je eksportuje (neutralizacja formuł w XLSX).
+- Krótka, łatwa do wymówienia po polsku i angielsku.
+- W wyszukiwaniu (2026-12-15) nie znaleziono narzędzia do CSV/arkuszy
+  o tej nazwie. To nie jest badanie znaków towarowych.
 
-Prawdopodobne źródło nazwy: „auto" jak automatyzacja + „desk" jak biurko.
-Zbieżność wygląda na przypadkową.
+## Co zmieniono
 
-## Co nazwa musiałaby objąć
-
-Słowo „AutoDesk" występuje w 16 miejscach:
-
-| Gdzie | Co dokładnie |
+| Gdzie | Zmiana |
 |---|---|
-| `backend/app/main.py` | tytuł API (widoczny w `/docs`), komunikaty dwóch endpointów |
-| `backend/app/services.py` | nagłówek raportu TXT, `<title>` i `<h1>` raportu HTML |
-| `backend/app/__init__.py` | docstring pakietu |
-| `frontend/src/App.tsx` | nagłówek strony i etykieta w pasku bocznym |
-| `frontend/package.json` | nazwa pakietu |
-| `README.md` | tytuł i opis |
-| nazwa repozytorium | `AutoDesk-Python-Toolkit` |
+| interfejs (`frontend/index.html`, `frontend/src/App.tsx`) | tytuł strony, nagłówek, pasek boczny |
+| API (`backend/app/main.py`, `backend/app/config.py`) | tytuł w `/docs`, komunikat `/`, pole `service` w `/health` |
+| raporty TXT/HTML (`backend/app/services.py`) | nagłówek „Tabelion Report” |
+| metadane | `frontend/package.json` (`tabelion-frontend`), docstring pakietu |
+| zmienne środowiskowe | prefiks `TABELION_`; stare nazwy działają nadal jako zapasowe (nowa wygrywa) |
+| dokumentacja i testy | README, `docs/DEMO.md`, testy e2e, `docker-compose.yml` |
 
-Zmiana w kodzie to kilkanaście podmian tekstu — technicznie prosta.
-Zmiana nazwy repozytorium oznacza nowy adres URL; GitHub ustawia
-przekierowanie ze starego, ale wszystkie linki w CV, na LinkedInie i
-w wiadomościach do rekruterów prowadzą wtedy przez przekierowanie.
+Test `backend/tests/test_branding.py` pilnuje, żeby stara nazwa nie
+wróciła do plików widocznych dla użytkownika.
 
-## Propozycje
+## Czego celowo nie zmieniono
 
-| Nazwa | Dlaczego |
-|---|---|
-| **DeskFlow Toolkit** | zachowuje „desk" i skojarzenie z pracą biurową, bez kolizji |
-| **DataDesk Toolkit** | mówi wprost, czym projekt jest: biurko do pracy z danymi |
-| **CSV Workbench** | najbardziej dosłowna; oglądający wie, co dostanie, zanim kliknie |
-| **AutoSheet Toolkit** | zachowuje „auto" jak automatyzacja, zamienia mylące „desk" |
-
-Rekomendacja: **CSV Workbench** albo **DataDesk Toolkit**. Pierwsza jest
-uczciwsza wobec czytelnika, druga ładniej brzmi.
-
-## Dlaczego nic nie zmieniono
-
-Nazwa projektu to decyzja autora, nie sprzątanie po kodzie. Zmiana
-identyfikatora repozytorium ma też konsekwencje poza nim — w linkach,
-które ktoś już gdzieś umieścił. Takich rzeczy nie robi się za kogoś.
+- **Nazwa repozytorium na GitHubie** (`AutoDesk-Python-Toolkit`) i jego
+  ustawienia — zmiana adresu to decyzja autora (linki w CV, LinkedIn).
+  Jeśli autor zdecyduje się na nią, GitHub ustawi przekierowanie ze
+  starego adresu.
+- Nazwy wolumenów Dockera (`toolkit-data`, `toolkit-history`) i plik
+  `toolkit.db` — są neutralne, a ich zmiana odcięłaby istniejące dane.

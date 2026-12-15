@@ -13,6 +13,7 @@ from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.background import BackgroundTask
 
+from .config import API_NAME, env_setting
 from .database import HistoryStorageError, add_history, clear_history, fetch_history, init_db
 from .schemas import (
     CleanCsvResponse,
@@ -33,7 +34,7 @@ from .services import (
 )
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-GENERATED_DIR = Path(os.getenv("AUTODESK_GENERATED_DIR", str(BASE_DIR / "generated")))
+GENERATED_DIR = Path(env_setting("GENERATED_DIR", str(BASE_DIR / "generated")))
 DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 # Usługa jest lokalnym narzędziem bez kont użytkowników (AD-01). Nagłówek Host ograniczamy do
 # nazw lokalnych (ochrona przed DNS rebinding), a żądania zmieniające stan z obcej strony
@@ -73,7 +74,7 @@ async def lifespan(_: FastAPI):
 
 
 app = FastAPI(
-    title="CSV Workbench API",
+    title=API_NAME,
     version="1.0.0",
     description="FastAPI backend for CSV cleaning, conversion, reporting, file sorting, and history logging.",
     lifespan=lifespan,
@@ -94,7 +95,7 @@ ALLOWED_ORIGINS = [
 
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.getenv("AUTODESK_ALLOWED_HOSTS", DEFAULT_ALLOWED_HOSTS).split(",")
+    for host in env_setting("ALLOWED_HOSTS", DEFAULT_ALLOWED_HOSTS).split(",")
     if host.strip()
 ]
 
@@ -123,13 +124,13 @@ app.add_middleware(
 @app.get("/", response_model=MessageResponse, tags=["System"])
 def root() -> MessageResponse:
     return MessageResponse(
-        message="CSV Workbench API is running. Open /docs for interactive API docs."
+        message=f"{API_NAME} is running. Open /docs for interactive API docs."
     )
 
 
 @app.get("/api/health", response_model=HealthResponse, tags=["System"])
 def health_check() -> HealthResponse:
-    return HealthResponse(status="ok", service="CSV Workbench API", docs_url="/docs")
+    return HealthResponse(status="ok", service=API_NAME, docs_url="/docs")
 
 
 @app.post("/api/csv/clean", response_model=CleanCsvResponse, tags=["CSV"])
