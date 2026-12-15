@@ -1,13 +1,12 @@
-# AutoDesk Python Toolkit
+# Tabelion
 
-AutoDesk Python Toolkit is a local full-stack automation dashboard for beginner and intermediate portfolio work. It combines a FastAPI backend with a React, TypeScript, Tailwind CSS frontend to clean CSV files, convert CSV to Excel, generate simple reports, simulate file sorting, and store action history in SQLite.
+Tabelion is a local full-stack automation dashboard for beginner and intermediate portfolio work. It combines a FastAPI backend with a React, TypeScript, Tailwind CSS frontend to clean CSV files, convert CSV to Excel, generate simple reports, simulate file sorting, and store action history in SQLite.
 
 No paid APIs are required. Everything runs locally.
 
-> **Uwaga co do nazwy.** Ten projekt nie ma żadnego związku z firmą
-> **Autodesk, Inc.** (AutoCAD, Maya, Fusion 360). Zbieżność nazw jest
-> przypadkowa i **nazwa powinna zostać zmieniona** — propozycje
-> i uzasadnienie: [docs/NAZWA.md](docs/NAZWA.md).
+> **Former name:** „AutoDesk Python Toolkit” (never related to Autodesk, Inc.).
+> The GitHub repository keeps its old address, so existing links still work.
+> Why and what changed: [docs/NAZWA.md](docs/NAZWA.md).
 
 ## Features
 
@@ -50,7 +49,7 @@ Frontend:
 ## Project Structure
 
 ```text
-AutoDesk-Python-Toolkit/
+./   (repository root)
   backend/
     app/
       main.py
@@ -242,7 +241,8 @@ VITE_API_BASE_URL=http://localhost:8000
 - Uploaded CSV files are processed in memory and capped at 10 MB.
 - Generated downloads are written to `backend/generated/`, which is ignored by Git.
 - SQLite history is stored in `backend/data/toolkit.db`, which is ignored by Git.
-- To move history to a new `AUTODESK_DATA_DIR`, run `python -m app.migrate_history OLD/toolkit.db NEW/toolkit.db`
+- Environment variables use the `TABELION_` prefix (`TABELION_DATA_DIR`, `TABELION_GENERATED_DIR`, `TABELION_ALLOWED_HOSTS`). The pre-rebrand legacy names with the old prefix are still read as a fallback, so existing setups keep working; the new name wins when both are set.
+- To move history to a new `TABELION_DATA_DIR`, run `python -m app.migrate_history OLD/toolkit.db NEW/toolkit.db`
   from `backend/` before starting the app there. It copies a validated snapshot and prints the row count.
   A second run (or any existing destination, including an empty one created by starting the app first)
   is refused with exit code 1: nothing is copied, merged or duplicated, and both files stay unchanged.
@@ -265,7 +265,7 @@ Wszelkie prawa zastrzeżone. © 2026 Paweł Jankowicz. Bez pisemnej zgody autora
 
 Backend zalicza 50 testów; Ruff oraz lint, typy i build frontendu przechodzą. Naprawiono serializację `inf`/`-inf` w podglądzie CSV (JSON `null`), ograniczono odczyt uploadu i usunięto szczegóły wyjątków z odpowiedzi błędów konwersji/raportu.
 
-`AUTODESK_DATA_DIR` wybiera katalog SQLite (`toolkit.db`), a `AUTODESK_GENERATED_DIR` katalog eksportów; domyślne ścieżki pozostają w `backend/`. Ustaw je przed startem procesu. E2E tworzy własne katalogi i sprawdza rzeczywisty upload, deduplikację oraz historię po reload. Zbuduj frontend z `VITE_API_BASE_URL=http://127.0.0.1:18320`; opcjonalnie ustaw `E2E_API_PYTHON` na interpreter backendu. CI: `.github/workflows/browser.yml`.
+`TABELION_DATA_DIR` wybiera katalog SQLite (`toolkit.db`), a `TABELION_GENERATED_DIR` katalog eksportów; domyślne ścieżki pozostają w `backend/`. Ustaw je przed startem procesu. E2E tworzy własne katalogi i sprawdza rzeczywisty upload, deduplikację oraz historię po reload. Zbuduj frontend z `VITE_API_BASE_URL=http://127.0.0.1:18320`; opcjonalnie ustaw `E2E_API_PYTHON` na interpreter backendu. CI: `.github/workflows/browser.yml`.
 
 API nie ma kontroli dostępu: lokalne narzędzie jest gotowe do demonstracji, publiczny serwer wymaga uwierzytelnienia, limitu wielkości żądań na proxy i polityki usuwania eksportów. Audyt npm pozostawia zgłoszenia narzędziowe Tailwind. Przy aktualizacji zachowaj katalog danych i eksportów; rollback przywraca kod oraz backup SQLite z kompatybilnym schematem.
 
@@ -282,13 +282,13 @@ python -m playwright install chromium
 python -m pytest -q e2e
 ```
 
-Na Linux może być potrzebne `python -m playwright install --with-deps chromium` z uprawnieniami administratora. Alternatywnie `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` wskazuje istniejący Chromium. Testy uruchamiają i zatrzymują własny serwer, używają nowego kontekstu przeglądarki i zapisują logi w ignorowanym `e2e/artifacts/`. Pełny backend musi mieć zainstalowane swoje zależności; `E2E_API_PYTHON` jest opcjonalnym wyborem jego interpretera w AutoDesk/BankGuard. Testy nie uruchamiają wdrożenia.
+Na Linux może być potrzebne `python -m playwright install --with-deps chromium` z uprawnieniami administratora. Alternatywnie `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` wskazuje istniejący Chromium. Testy uruchamiają i zatrzymują własny serwer, używają nowego kontekstu przeglądarki i zapisują logi w ignorowanym `e2e/artifacts/`. Pełny backend musi mieć zainstalowane swoje zależności; `E2E_API_PYTHON` jest opcjonalnym wyborem jego interpretera w Tabelion/BankGuard. Testy nie uruchamiają wdrożenia.
 
 Backendowe testy HTTP wymagają `python -m pip install -r requirements-dev.txt` (zawiera httpx dla TestClient). Sam `requirements.txt` instaluje zależności uruchomieniowe.
 
 ## Walidacja etapu 2 — 2026-10-18
 
-Nowe eksporty XLSX/TXT/HTML powstają we własnym katalogu tymczasowym żądania i są usuwane dopiero po wysłaniu odpowiedzi albo po błędzie generowania. Odpowiedź jest załącznikiem z `Cache-Control: private, no-store` i `nosniff`. Historia zachowuje metadane. Istniejące pliki w AUTODESK_GENERATED_DIR nie są przeszukiwane ani usuwane; po twardym zakończeniu procesu ewentualne pozostałości wymagają przeglądu operatora.
+Nowe eksporty XLSX/TXT/HTML powstają we własnym katalogu tymczasowym żądania i są usuwane dopiero po wysłaniu odpowiedzi albo po błędzie generowania. Odpowiedź jest załącznikiem z `Cache-Control: private, no-store` i `nosniff`. Historia zachowuje metadane. Istniejące pliki w TABELION_GENERATED_DIR nie są przeszukiwane ani usuwane; po twardym zakończeniu procesu ewentualne pozostałości wymagają przeglądu operatora.
 
 53 testy API/usług sprawdzają także kompletny XLSX, oba formaty raportów i zachowanie istniejącego pliku. Rozszerzone E2E testuje czyszczenie CSV, pobrania, sorter nazw, historię/reload/reset własnej bazy oraz axe. Kod nie oferuje generatora PDF. Lokalnie przechodzą lint/typy/build i bramka zależności; pip-audit środowiska backendu ma 0 zgłoszeń. Surowy npm audit uwzględnia poprawione lokalnie braces — [SECURITY_PATCH.md](SECURITY_PATCH.md).
 
@@ -299,7 +299,7 @@ Zakres dostępu: narzędzie jednego zaufanego użytkownika, backend uruchamiany 
 Narzędzie nie ma kont użytkowników — jest przeznaczone do uruchamiania lokalnie.
 
 - `docker compose` publikuje backend i frontend wyłącznie na `127.0.0.1`.
-- API przyjmuje tylko nagłówek `Host` z listy `AUTODESK_ALLOWED_HOSTS` (domyślnie `localhost,127.0.0.1,[::1]`) — ochrona przed DNS rebinding.
+- API przyjmuje tylko nagłówek `Host` z listy `TABELION_ALLOWED_HOSTS` (domyślnie `localhost,127.0.0.1,[::1]`) — ochrona przed DNS rebinding.
 - Żądania zmieniające stan (`POST`/`DELETE`) z nagłówkiem `Origin` spoza `CORS_ORIGINS` są odrzucane (403), więc obca strona otwarta w przeglądarce nie może wysłać plików ani wyczyścić historii.
 - Eksport do Excela neutralizuje tekst zaczynający się od `=`, `+`, `-`, `@`, tabulatora lub CR (CSV/Formula Injection); komórki tekstowe mają typ tekstowy, kolumny liczbowe zostają liczbami.
 

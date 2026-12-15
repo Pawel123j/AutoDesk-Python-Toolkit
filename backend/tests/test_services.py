@@ -220,7 +220,7 @@ class TestReports:
         assert "<img onerror=x>" not in report
         assert "&lt;img" in report
 
-    @pytest.mark.parametrize("fmt,marker", [("txt", "AutoDesk Python Toolkit Report"), ("html", "<!doctype html>")])
+    @pytest.mark.parametrize("fmt,marker", [("txt", "Tabelion Report"), ("html", "<!doctype html>")])
     def test_build_report_wybiera_format(self, fmt, marker):
         assert marker in build_report(self.df, "dane.csv", fmt)
 

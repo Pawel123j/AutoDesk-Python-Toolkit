@@ -23,7 +23,7 @@ def test_migrated_history_survives_new_process(legacy, tmp_path):
     destination = tmp_path / "persistent/toolkit.db"
     assert migrate_history(legacy, destination) == 1
     assert legacy.exists()
-    environment = dict(os.environ, AUTODESK_DATA_DIR=str(destination.parent))
+    environment = dict(os.environ, TABELION_DATA_DIR=str(destination.parent))
     environment["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
     for _ in range(2):
         subprocess.run(

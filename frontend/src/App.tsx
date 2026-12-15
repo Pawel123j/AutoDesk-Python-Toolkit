@@ -138,7 +138,7 @@ function App() {
                   <Sparkles className="h-5 w-5 text-teal-200" aria-hidden="true" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold text-white">CSV Workbench</p>
+                  <p className="text-sm font-semibold text-white">Tabelion</p>
                   <p className="text-xs text-zinc-400">Local data toolkit</p>
                 </div>
               </div>
@@ -191,7 +191,7 @@ function HomeView({ history, onNavigate }: { history: HistoryItem[]; onNavigate:
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
             <p className="mb-3 text-sm font-semibold text-teal-200">Less spreadsheet cleanup. More useful data.</p>
-            <h1 className="text-3xl font-bold leading-tight text-white sm:text-5xl">CSV Workbench</h1>
+            <h1 className="text-3xl font-bold leading-tight text-white sm:text-5xl">Tabelion</h1>
             <p className="mt-4 max-w-2xl text-base leading-7 text-zinc-300">
               Clean duplicate rows, check missing values, and export files ready for your next task. Try a synthetic sample in any CSV tool — no account or personal data needed.
             </p>

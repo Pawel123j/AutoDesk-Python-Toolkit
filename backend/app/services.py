@@ -11,6 +11,8 @@ from typing import Any, Literal
 import pandas as pd
 from fastapi import HTTPException, UploadFile
 
+from .config import REPORT_TITLE
+
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 PREVIEW_LIMIT = 25
 
@@ -244,8 +246,8 @@ def calculate_report_stats(dataframe: pd.DataFrame) -> dict[str, Any]:
 
 def build_text_report(file_name: str, stats: dict[str, Any]) -> str:
     lines = [
-        "AutoDesk Python Toolkit Report",
-        "=" * 34,
+        REPORT_TITLE,
+        "=" * len(REPORT_TITLE),
         f"Source file: {file_name}",
         "",
         f"Row count: {stats['row_count']}",
@@ -283,7 +285,7 @@ def build_html_report(file_name: str, stats: dict[str, Any]) -> str:
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AutoDesk Python Toolkit Report</title>
+  <title>{REPORT_TITLE}</title>
   <style>
     body {{ font-family: Inter, Arial, sans-serif; margin: 40px; color: #171717; background: #fafafa; }}
     main {{ max-width: 880px; margin: 0 auto; background: #fff; border: 1px solid #e5e5e5; padding: 32px; }}
@@ -299,7 +301,7 @@ def build_html_report(file_name: str, stats: dict[str, Any]) -> str:
 </head>
 <body>
   <main>
-    <h1>AutoDesk Python Toolkit Report</h1>
+    <h1>{REPORT_TITLE}</h1>
     <p><strong>Source file:</strong> {html.escape(file_name)}</p>
     <section class="stats">
       <div class="stat"><div class="label">Rows</div><div class="value">{stats['row_count']}</div></div>
